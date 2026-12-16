@@ -3,7 +3,6 @@
 // soon as it finishes loading (visiting the page is what marks it as viewed).
 
 const OPEN_INTERVAL_MS = 5000;
-const TAB_MAX_LIFETIME_MS = 30000; // close even if "complete" never fires (e.g. a download)
 
 // { items: [{url, name}], index, sourceTabId, timer }
 let run = null;
@@ -50,7 +49,6 @@ async function openNext() {
     openedTabs.add(tab.id);
     // The first "loading" event may fire before we get here.
     if (tab.status === 'loading') loadingTabs.add(tab.id);
-    setTimeout(() => closeTab(tab.id), TAB_MAX_LIFETIME_MS);
   } catch (_) {
     stopPages();
     return;

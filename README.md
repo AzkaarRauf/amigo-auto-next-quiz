@@ -41,7 +41,7 @@ There are two ways to trigger it:
 
 With **Floating Button** on, a narrow **⋮** button sits to the right of the golden button. Clicking it opens a menu with two actions. Both read the course's activity list and only look at the **#Module** sections.
 
-- **Open unread pages:** every incomplete activity that isn't a quiz or feedback form (content pages, resources, …) is opened in a **background tab**, one every 5 seconds, starting immediately. Each tab closes as soon as it finishes loading (or after 30s at most). Visiting the page is what marks it viewed. You stay on your current page.
+- **Open unread pages:** every incomplete activity that isn't a quiz or feedback form (content pages, resources, …) is opened in a **background tab**, one every 5 seconds, starting immediately. Each tab closes only once it finishes loading. Visiting the page is what marks it viewed. You stay on your current page.
 - **Complete feedback forms:** goes through each incomplete feedback in the current tab: the #Module feedback forms plus the **Student Feedback for …** forms (course and faculty). It clicks **Answer the questions**, picks **9** on every rating, **India** in dropdowns and types **good** into empty text boxes, then clicks **Next section** / **Submit your answers**. Once the "answers saved" page shows (no form left), it moves to the next feedback. It plays the jingle when all are done.
 
 While a run is going, its menu item turns into **Stop …** with progress. Click it or press `Esc` on the page to stop.
