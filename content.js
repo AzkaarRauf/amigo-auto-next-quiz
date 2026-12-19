@@ -11,15 +11,17 @@ const settings = {
   showFloatingButton: false,
   navVersion: 'v1', // 'v1' = click through every page, 'v2' = jump straight to next quiz
   fabCorner: 'br', // floating button anchor: 'br' | 'bl' | 'tr' | 'tl'
+  pagesMode: 'tabs', // Open unread pages: 'tabs' (background tabs) | 'sequential' (this tab)
 };
 const FAB_CORNERS = ['br', 'bl', 'tr', 'tl'];
 
-chrome.storage.local.get(['shiftNEnabled', 'autoNavigate', 'showFloatingButton', 'navVersion', 'fabCorner'], (stored) => {
+chrome.storage.local.get(['shiftNEnabled', 'autoNavigate', 'showFloatingButton', 'navVersion', 'fabCorner', 'pagesMode'], (stored) => {
   if (typeof stored.shiftNEnabled === 'boolean') settings.shiftNEnabled = stored.shiftNEnabled;
   if (typeof stored.autoNavigate === 'boolean') settings.autoNavigate = stored.autoNavigate;
   if (typeof stored.showFloatingButton === 'boolean') settings.showFloatingButton = stored.showFloatingButton;
   if (stored.navVersion === 'v1' || stored.navVersion === 'v2') settings.navVersion = stored.navVersion;
   if (FAB_CORNERS.includes(stored.fabCorner)) settings.fabCorner = stored.fabCorner;
+  if (stored.pagesMode === 'tabs' || stored.pagesMode === 'sequential') settings.pagesMode = stored.pagesMode;
   maybeResumeAutoNav();
   maybeResumeFeedbackRun();
   ensureFloatingButton();
@@ -31,6 +33,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
   if (changes.autoNavigate) settings.autoNavigate = changes.autoNavigate.newValue;
   if (changes.showFloatingButton) settings.showFloatingButton = changes.showFloatingButton.newValue;
   if (changes.navVersion) settings.navVersion = changes.navVersion.newValue;
+  if (changes.pagesMode) settings.pagesMode = changes.pagesMode.newValue;
 
   if (changes.fabCorner && FAB_CORNERS.includes(changes.fabCorner.newValue)) {
     settings.fabCorner = changes.fabCorner.newValue;
@@ -410,18 +413,66 @@ function maybeResumeFeedbackRun() {
 
 // ---------- Open unread pages (driven by background.js) ----------
 
-// Collects incomplete non-quiz, non-feedback activities in the #Module sections
-// and hands them to the background worker, which opens one background tab
-// every 5 seconds and closes each once it has loaded.
+// Sections whose unread pages get opened: the #Module sections plus
+// "Live Class | ..." and "Study Material".
+const PAGES_SECTION_RE = /^\s*(#Module|Live Class|Study Material)/i;
+
+// Course-module ids with no completion tracking (Announcements, forums,
+// Interactive SLM, …), read from the Course Menu drawer where they show
+// `completion_none`. The drawer renders via JS, so wait briefly for it; if it
+// never shows up, nothing is excluded.
+async function untrackedCmids(waitMs = 3000) {
+  const deadline = Date.now() + waitMs;
+  let items = document.querySelectorAll('#courseindex [data-for="cm"]');
+  while (!items.length && Date.now() < deadline) {
+    await new Promise(r => setTimeout(r, 200));
+    items = document.querySelectorAll('#courseindex [data-for="cm"]');
+  }
+  return new Set([...items]
+    .filter(li => li.querySelector('[data-for="cm_completion"].completion_none'))
+    .map(li => li.dataset.id));
+}
+
+// Collects incomplete, completion-tracked non-quiz, non-feedback activities in those sections
+// and hands them to the background worker. 'tabs' mode: one background tab
+// every 5 seconds, each closed once loaded. 'sequential' mode: loads them one
+// after another in this tab, then comes back here.
 async function startPagesRun() {
-  const activities = await loadActivities();
+  const [activities, untracked] = await Promise.all([loadActivities(), untrackedCmids()]);
   const items = activities
-    .filter(a => a.section.startsWith('#Module') && !a.isQuiz && !a.isFeedback && !a.complete)
+    .filter(a => PAGES_SECTION_RE.test(a.section) && !untracked.has(a.id)
+      && !a.isQuiz && !a.isFeedback && !a.complete)
     .map(({ url, name }) => ({ url, name }));
   if (!items.length) return 0;
-  await chrome.runtime.sendMessage({ type: 'startPages', items });
+  await chrome.runtime.sendMessage({
+    type: 'startPages', items, mode: settings.pagesMode, returnUrl: window.location.href,
+  });
   return items.length;
 }
+
+// Asked by background.js once a bulk-opened page has loaded: if the page has a
+// manual "Mark as done" button, click it and wait until it flips to "Done".
+const MARK_DONE_SEL = '[data-action="toggle-manual-completion"][data-toggletype="manual:mark-done"]';
+
+async function markPageDone() {
+  const btn = document.querySelector(MARK_DONE_SEL);
+  if (!btn) return { marked: false };
+  const cmid = btn.dataset.cmid;
+  const undoSel = `[data-action="toggle-manual-completion"][data-toggletype="manual:undo"]${cmid ? `[data-cmid="${cmid}"]` : ''}`;
+  btn.click();
+  // The toggle is an API call that can take any amount of time: no timeout,
+  // stay on this page until the button flips to "Done".
+  while (!document.querySelector(undoSel)) {
+    await new Promise(r => setTimeout(r, 200));
+  }
+  return { marked: true };
+}
+
+chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+  if (msg?.type !== 'markDone') return false;
+  markPageDone().then(sendResponse, () => sendResponse({ marked: false }));
+  return true;
+});
 
 function stopPagesRun() {
   return chrome.runtime.sendMessage({ type: 'stopPages' }).catch(() => {});
@@ -747,7 +798,8 @@ function buildMoreMenu() {
     } else {
       try {
         const count = await startPagesRun();
-        showToast(count ? `Opening ${count} unread page(s), one every 5s` : 'No unread pages found');
+        const how = settings.pagesMode === 'sequential' ? 'one after another in this tab' : 'one every 5s';
+        showToast(count ? `Opening ${count} unread page(s), ${how}` : 'No unread pages found');
       } catch (_) {
         showToast('Could not start (reload the page)');
       }

@@ -41,7 +41,8 @@ There are two ways to trigger it:
 
 With **Floating Button** on, a narrow **⋮** button sits to the right of the golden button. Clicking it opens a menu with two actions. Both read the course's activity list and only look at the **#Module** sections.
 
-- **Open unread pages:** every incomplete activity that isn't a quiz or feedback form (content pages, resources, …) is opened in a **background tab**, one every 5 seconds, starting immediately. Each tab closes only once it finishes loading. Visiting the page is what marks it viewed. You stay on your current page.
+- **Open unread pages:** every incomplete activity that isn't a quiz or feedback form (content pages, resources, …) in the **#Module**, **Live Class** and **Study Material** sections is opened (items the Course Menu shows with no completion tracking, e.g. Announcements or Interactive SLM, are skipped) in a **background tab**, one every 5 seconds, starting immediately. Each tab closes only once it finishes loading. Visiting the page is what marks it viewed; if the page has a manual **Mark as done** button, it is clicked first and the page stays open until it flips to **Done** (no timeout; the save is an API call that can take a while). You stay on your current page.
+  - Popup setting **Open unread pages → Same tab, one by one**: instead of new tabs, loads each page in the current tab, moving to the next once the previous one has finished loading, then returns to the page you started from. Use this if the site rejects parallel tabs ("session running elsewhere"). A link that never starts loading (e.g. a file download) is skipped after 15s.
 - **Complete feedback forms:** goes through each incomplete feedback in the current tab: the #Module feedback forms plus the **Student Feedback for …** forms (course and faculty). It clicks **Answer the questions**, picks **9** on every rating, **India** in dropdowns and types **good** into empty text boxes, then clicks **Next section** / **Submit your answers**. Once the "answers saved" page shows (no form left), it moves to the next feedback. It plays the jingle when all are done.
 
 While a run is going, its menu item turns into **Stop …** with progress. Click it or press `Esc` on the page to stop.
@@ -83,6 +84,7 @@ After editing any file, click the **refresh** icon on the extension's card in `c
 | **Auto Navigate** | Makes `Shift + N` keep advancing until the attempt page. Requires Shift + N to be on. |
 | **Floating Button** | Shows the golden "Go to Next Quiz" button. |
 | **Navigation mode** | V1 (step by step) or V2 (jump to next quiz). |
+| **Open unread pages** | Background tabs (default) or same tab, one by one. |
 
 Settings are saved with `chrome.storage` and apply to open tabs immediately.
 
@@ -91,7 +93,7 @@ Settings are saved with `chrome.storage` and apply to open tabs immediately.
 - `content.js` is injected into every page on `https://amigo.amityonline.com/*` and contains all the navigation logic.
 - A run that's "in progress" is tracked per-tab via `sessionStorage`, so it survives the page reloads that happen as you navigate.
 - The popup (`popup.html` / `popup.js`) reads and writes the toggle values and the navigation mode.
-- `background.js` (service worker) drives **Open unread pages**: it opens and closes the background tabs.
+- `background.js` (service worker) drives **Open unread pages**: it opens and closes the background tabs, or steps the current tab through the pages.
 
 ## Disclaimer
 

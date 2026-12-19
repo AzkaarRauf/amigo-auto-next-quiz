@@ -64,3 +64,14 @@ chrome.storage.local.get(['fabCorner'], ({ fabCorner }) => {
 cornerSelect.addEventListener('change', () => {
   chrome.storage.local.set({ fabCorner: cornerSelect.value });
 });
+
+const pagesModeRadios = [...document.querySelectorAll('input[name="pages-mode"]')];
+
+chrome.storage.local.get(['pagesMode'], ({ pagesMode }) => {
+  const value = pagesMode === 'sequential' ? 'sequential' : 'tabs';
+  pagesModeRadios.forEach((r) => { r.checked = r.value === value; });
+});
+
+pagesModeRadios.forEach((r) => r.addEventListener('change', () => {
+  if (r.checked) chrome.storage.local.set({ pagesMode: r.value });
+}));
