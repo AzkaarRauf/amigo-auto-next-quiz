@@ -63,6 +63,12 @@
     .mode { display: flex; gap: 8px; align-items: flex-start; cursor: pointer; }
     .mode input { accent-color: var(--accent); margin-top: 2px; }
 
+    .btn {
+      flex: none; padding: 6px 10px; font-size: 12px; font-family: inherit; font-weight: 600;
+      color: #0f172a; background: var(--accent); border: 0; border-radius: 6px; cursor: pointer;
+    }
+    .btn:disabled { opacity: 0.5; cursor: default; }
+
   </style>
 </head>
 <body>
@@ -152,6 +158,14 @@
       <option value="tr">Top right</option>
       <option value="tl">Top left</option>
     </select>
+  </div>
+
+  <div class="row" id="row-transcript">
+    <div>
+      <div class="label">Video Transcript</div>
+      <div class="sub" id="transcript-status">Copy the open Amigo or Google Drive video's transcript, one timestamp per line.</div>
+    </div>
+    <button class="btn" id="btn-transcript">Copy</button>
   </div>
 
   <script src="popup.js"></script>
